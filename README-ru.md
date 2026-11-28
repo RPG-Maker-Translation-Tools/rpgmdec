@@ -50,7 +50,7 @@ RPGMDec — универсальный и лёгкий (1 МБ) графичес
 
 ## Сборка
 
-Потребуются Rust `1.88`, CMake и компилятор C++, так как по умолчанию FLTK собирается из исходников (см. `system-fltk`). Список системных пакетов для Linux приведён в `.github/workflows/release.yml`.
+Потребуются Rust `1.88`, CMake и компилятор C++, так как по умолчанию FLTK собирается из исходников (см. `system-fltk`).
 
 ```bash
 git clone https://github.com/RPG-Maker-Translation-Tools/rpgmdec

@@ -50,7 +50,7 @@ Besides decrypting and encrypting, the program can play audio and preview images
 
 ## Building
 
-You need Rust `1.88`, CMake and a C++ compiler, since FLTK is built from source by default (see `system-fltk` below). On Linux, the packages to install are listed in `.github/workflows/release.yml`.
+You need Rust `1.88`, CMake and a C++ compiler, since FLTK is built from source by default (see `system-fltk` below).
 
 ```bash
 git clone https://github.com/RPG-Maker-Translation-Tools/rpgmdec
