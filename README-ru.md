@@ -1,14 +1,18 @@
 # rpgmdec
 
-<p align="center">
-    <img src="./icons/256px.png" alt="Description" width="256"/>
-</p>
+[README in English](./README.md)
 
-RPGMDec - это универсальный, лёгкий (размером в 1 МБ) и быстрый графический интерфейс для дешифровки архивов RPG Maker XP/VX/VXAce (`.rgssad`/`.rgss2a`/`.rgss3a`) и ассетов RPG Maker MV/MZ (`.rpgmvp`/`.png_`, `.rpgmvo`/`ogg_`, `.rpgmvm`/`m4a_`).
+<div style="display: flex; align-items: center; justify-content: center">
+    <img src="./icons/128px.png" alt="rpgmdec logo" width="128"/>
+</div>
 
-Он также поддерживает зашифровку вышеупомянутых архивов и ассетов.
+RPGMDec — универсальный и лёгкий (1 МБ) графический интерфейс для расшифровки и зашифровки архивов и ассетов RPG Maker.
 
-`rpgmdec` основан на **НЕВЕРОЯТНО БЫСТРЫХ** 🔥🔥 библиотеках 🦀🦀🦀 Rust:
+Имена файлов внутри архивов по умолчанию читаются как UTF-8; для архивов старых японских игр выберите нужную кодировку (например, Shift-JIS) в меню `Кодировка`.
+
+При открытии папки выбирайте корневую директорию игры, чтобы сохранить относительные пути ресурсов. Поддерживаются как папки `www` (MV), так и папки MZ с директориями `img` или `audio` верхнего уровня. Если папка содержит несколько архивов или подходит для нескольких операций, программа предложит выбрать нужную.
+
+`rpgmdec` построен на следующих библиотеках Rust:
 
 - [rpgm-asset-decrypter-lib](https://github.com/rpg-maker-translation-tools/rpgm-asset-decrypter-lib)
 - [rpgm-archive-decrypter-lib](https://github.com/rpg-maker-translation-tools/rpgm-archive-decrypter-lib)
@@ -18,24 +22,24 @@ RPGMDec - это универсальный, лёгкий (размером в 1
 
 ## Установка
 
-Скачивайте бинарные файлы в секции **Releases**. Для их работы нужна поддержка **[x86-64-v2](https://en.wikipedia.org/wiki/X86-64#Microarchitecture_levels)** и **AES-NI**.
+Готовые сборки доступны в разделе **Releases**. Для работы требуется процессор с поддержкой **[x86-64-v2](https://en.wikipedia.org/wiki/X86-64#Microarchitecture_levels)**.
 
 ## Использование
 
-Ознакомьтесь с [Помощью](./docs/help-ru.md).
+См. [Помощь](./docs/help-ru.md).
 
 ## Поддерживаемые форматы
 
-Помимо того, что программа позволяет зашифровывать/дешифровывать ассеты, она ещё позволяет проигрывать аудио, осматривать изображения **И** даже осматривать шрифты `ttf`/`otf`.
+Помимо расшифровки и зашифровки, программа умеет проигрывать аудио и показывать предпросмотр изображений и шрифтов `ttf`/`otf`.
 
-### Дешифровка
+### Расшифровка
 
 - Архивы: `.rgssad`, `.rgss2a`, `.rgss3a`
   - Данные: `rxdata`, `rvdata`, `rvdata2`
   - Изображения: `png`
   - Аудио: `ogg`, `m4a`
   - Шрифты: `ttf`, `otf`
-- Ассеты: `.rpgmvp`/`.png_`, `.rpgmvo`/`ogg_`, `.rpgmvm`/`m4a_`
+- Ассеты: `.rpgmvp`/`.png_`, `.rpgmvo`/`.ogg_`, `.rpgmvm`/`.m4a_`
 
 ### Зашифровка
 
@@ -44,18 +48,27 @@ RPGMDec - это универсальный, лёгкий (размером в 1
 - Аудио: `ogg`, `m4a`
 - Шрифты: `ttf`, `otf`
 
+## Сборка
+
+Потребуются Rust `1.88`, CMake и компилятор C++, так как по умолчанию FLTK собирается из исходников (см. `system-fltk`). Список системных пакетов для Linux приведён в `.github/workflows/release.yml`.
+
+```bash
+git clone https://github.com/RPG-Maker-Translation-Tools/rpgmdec
+cd rpgmdec
+cargo build --release
+```
+
 ## Поддержка
 
-[Я](https://github.com/savannstm), ответственный за этот проект - бедный студент колледжа из Восточной Европы.
+[Я](https://github.com/savannstm), сопровождающий этого проекта — бедный студент колледжа из Восточной Европы.
 
-Если вы можете, пожалуйста, рассмотрите возможность поддержать нас через:
+Если хотите поддержать проект:
 
+- [Boosty](https://boosty.to/mcdeimos) (меньше комиссия)
 - [Ko-fi](https://ko-fi.com/savannstm)
-- [Patreon](https://www.patreon.com/cw/savannstm)
-- [Boosty](https://boosty.to/mcdeimos)
 
-Даже если вы не поддержите, всё нормально. Мы продолжим заниматься тем же, что делаем сейчас.
+Даже если нет — мы всё равно продолжим развивать проект.
 
 ## Лицензия
 
-Проект лицензирован под WTFPL.
+Проект распространяется под лицензией [WTFPL](https://www.wtfpl.net/).

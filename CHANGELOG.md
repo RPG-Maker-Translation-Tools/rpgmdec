@@ -1,3 +1,33 @@
+## Unreleased
+
+- Choose **Decrypt** or **Encrypt** in the mode selector above the file list. Only files for that mode are imported, and switching modes clears the list.
+- The archive encoding is a selector above the file list instead of a menu.
+- Dropping files onto the window imports them instead of inserting their paths into the output directory box.
+- Folder imports preserve nested game paths, show relative filenames, and ask which operation or archive to open when a drop is ambiguous.
+- Loose-asset batches reject invalid output paths and M4A key sources. Folder scan failures are reported before processing.
+- Large file operations run off the UI thread. Loose-asset batches stream file contents, and PNG previews cap decoded pixel memory.
+- Fixed X11 file drops, stale previews after an error, clipped font previews, and audio previews that stopped before their last samples played.
+- Each successful operation publishes a new output folder. Failed batches no longer leave final output behind.
+- Output folders are named with the local date and time the run started.
+- Archive extraction rejects path aliases on Windows, and archive packing rejects duplicate entry names.
+- Archive browsing and extraction read from disk on demand. Changing filename encoding reuses the open index.
+- Fixed dropped audio seeks and gaps caused by unrelated media tracks.
+- Image zoom stops at the size where the zoomed picture still fits the preview memory budget, instead of exhausting memory on large pictures.
+
+- Decrypting and encrypting assets on Windows now stops when two outputs differ only in case, as archive decryption already did.
+- Encrypting an archive shows an error instead of crashing when a file is outside the archive directories.
+- Fonts with invalid line metrics show an error instead of a broken preview.
+- Fixed playback not stopping when a track ended right after a progress update, which left the progress and the audio running until Stop was pressed.
+
+- Loose MZ assets keep their folder layout during encryption and decryption, including when opening `img` or `audio` subfolders directly or when parent directories above the game are named `Data`, `Audio`, or `www`. M4A decryption accepts the game key for exact output and labels keyless output as header reconstruction.
+- Dropping a folder onto the output directory box on Windows now replaces the existing path instead of splicing into it, and dropping files onto the engine selector imports them instead of beeping.
+- Deselecting items or moving focus with arrow keys no longer previews or plays unselected entries, and image previews stay visible during background file loading.
+- Output folders now use local system time instead of UTC, PNG previews allow twice the pixel count within the 256 MiB cap, and unused external dependencies (`webbrowser`, `dirs`, `time`, `phf`, and `fontdue` parallel rayon threads) are removed.
+- Failed archive imports keep the current list. Changing the filename encoding keeps removed entries out and preserves selected entries that are still visible.
+- Archive packing rejects filename encodings that change the original path. Output folders use a new suffix if the requested name appears during processing.
+- Audio previews report playback errors and preserve buffered audio when a seek fails. Language changes safely replace menu callbacks.
+- Audio files with zero channels or a zero sample rate show an error instead of crashing the app.
+
 ## 1.2.0
 
 - Renamed the `Add File` and `Add Folder` menu items to `Open File` and `Open Folder`.

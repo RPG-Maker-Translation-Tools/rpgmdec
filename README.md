@@ -10,6 +10,8 @@ RPGMDec is a universal, lightweight (1 MB executable) GUI for decrypting and enc
 
 File names inside archives are read as UTF-8; use the `Encoding` menu (e.g. Shift-JIS) for archives of older Japanese games.
 
+When importing a folder, select the game directory to preserve its asset paths. Both MV `www` folders and MZ folders with top-level `img` or `audio` are supported. If it contains several archives or supports several operations, the app asks which one to open.
+
 `rpgmdec` is built on these Rust libraries:
 
 - [rpgm-asset-decrypter-lib](https://github.com/rpg-maker-translation-tools/rpgm-asset-decrypter-lib)
@@ -20,7 +22,7 @@ File names inside archives are read as UTF-8; use the `Encoding` menu (e.g. Shif
 
 ## Installation
 
-Get the binaries from **Releases**. They require **[x86-64-v2](https://en.wikipedia.org/wiki/X86-64#Microarchitecture_levels)** and **AES-NI** support.
+Get the binaries from **Releases**. They require **[x86-64-v2](https://en.wikipedia.org/wiki/X86-64#Microarchitecture_levels)** support.
 
 ## Usage
 
@@ -60,25 +62,16 @@ The binary is `target/release/rpgmdec` (`rpgmdec.exe` on Windows).
 
 ### Features
 
-| Feature           | Default | Effect                                                                                                  |
-| ----------------- | ------- | ------------------------------------------------------------------------------------------------------- |
-| `gxhash`          | yes     | Uses gxhash for the app's hash maps. Needs AES-NI (or Armv8 crypto).                                    |
-| `rapidhash`       | no      | Uses rapidhash instead. Only applies when `gxhash` is off.                                              |
-| `mimalloc`        | yes     | Uses the mimalloc allocator.                                                                            |
-| `system-fltk`     | no      | Links an installed FLTK 1.4+ found by CMake, instead of building the bundled copy.                      |
-| `system-png`      | no      | Uses the system libpng instead of FLTK's bundled one.                                                   |
-| `system-jpeg`     | no      | Uses the system libjpeg instead of FLTK's bundled one.                                                  |
-| `system-zlib`     | no      | Uses the system zlib instead of FLTK's bundled one.                                                     |
-| `static-msvcrt`   | no      | Links the MSVC C runtime statically. Used by the Windows release build.                                 |
-| `use-ninja`       | no      | Builds FLTK with the Ninja generator when `ninja` is on `PATH`. MSVC builds pick Ninja the same way.   |
+| Feature | Effect |
+| --- | --- |
+| `system-fltk` | Links an installed FLTK 1.4+ found by CMake, instead of building the bundled copy. |
+| `system-png` | Uses the system libpng instead of FLTK's bundled one. |
+| `system-jpeg` | Uses the system libjpeg instead of FLTK's bundled one. |
+| `system-zlib` | Uses the system zlib instead of FLTK's bundled one. |
+| `static-msvcrt` | Links the MSVC C runtime statically. Used by the Windows release build. |
+| `use-ninja` | Builds FLTK with the Ninja generator when `ninja` is on `PATH`. MSVC builds pick Ninja the same way. |
 
-Turn off the defaults to build with rapidhash instead of gxhash, and add `mimalloc` back if you want it:
-
-```bash
-cargo build --release --no-default-features --features rapidhash,mimalloc
-```
-
-`--features` adds to the defaults, e.g. `cargo build --release --features system-zlib`.
+`--features` enables optional features, e.g. `cargo build --release --features system-zlib`.
 
 ## Support
 

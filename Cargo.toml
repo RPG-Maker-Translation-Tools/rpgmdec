@@ -8,31 +8,21 @@ description = "GUI tool for decrypting and encrypting RPG Maker archives and ass
 repository = "https://github.com/RPG-Maker-Translation-Tools/rpgmdec"
 
 [features]
-# gxhash needs AES-NI / Armv8 crypto; without it the maps fall back to rapidhash.
-default = ["gxhash", "mimalloc"]
-gxhash = ["dep:gxhash"]
-rapidhash = ["dep:rapidhash"]
 system-fltk = ["fltk/system-fltk"]
 system-png = ["fltk/system-libpng"]
 system-jpeg = ["fltk/system-libjpeg"]
 system-zlib = ["fltk/system-zlib"]
 static-msvcrt = ["fltk/static-msvcrt"]
 use-ninja = ["fltk/use-ninja"]
-mimalloc = ["dep:mimalloc"]
 
 [dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 cpal = { version = "0.18.2", features = ["realtime"] }
-dirs = "7.0.0"
-encoding_rs = "0.8.42"
+encoding_rs = "0.8.44"
 fltk = "1.5.23"
 fltk-theme = "0.7.9"
-fontdue = { version = "0.9.4", features = ["parallel", "std"] }
-gxhash = { version = "3.5.0", features = ["deterministic"], optional = true }
+fontdue = "0.9.5"
 indexmap = "2.14.2"
-mimalloc = { version = "0.1.52", optional = true }
-phf = { version = "0.14.0", features = ["macros"] }
-rapidhash = { version = "4.5.1", optional = true }
-rayon = "1.12.0"
 rpgmad-lib = { version = "7.0.0" }
 rpgmasd = { package = "rpgm-asset-decrypter-lib", version = "5.0.0" }
 symphonia = { version = "0.6.1", features = [
@@ -43,9 +33,6 @@ symphonia = { version = "0.6.1", features = [
     "opt-simd",
 ], default-features = false }
 sys-locale = "0.3.2"
-time = "0.3.55"
-walkdir = "2.5.0"
-webbrowser = { version = "1.2.4", features = ["disable-wsl", "hardened"] }
 
 [build-dependencies]
 embed-resource = "3.0.12"
