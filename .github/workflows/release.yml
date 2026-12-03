@@ -1,158 +1,198 @@
 name: Release
 
+# Builds the Linux and Windows binaries. Only a release commit publishes them.
 on:
   push:
-    branches: [master]
+    branches: [main]
+  pull_request:
 
 env:
   BIN: rpgmdec
-  RUSTFLAGS_COMMON: >-
-    -Ctarget-cpu=x86-64-v2
-    -Ctarget-feature=+aes,+sse2
-    -Copt-level=3
-    -Ccodegen-units=1
-    -Cpanic=abort
-    -Cstrip=symbols
-    -Cdebuginfo=0
-    -Cprefer-dynamic=no
-    -Cembed-bitcode=yes
-    -Cllvm-args=-function-sections=true
-    -Cllvm-args=-data-sections=true
-    -Cllvm-args=-fp-contract=fast
-    -Cllvm-args=-denormal-fp-math=positive-zero
-    -Cllvm-args=-enable-no-trapping-fp-math=true
-    -Cllvm-args=-unroll-threshold=750
+  # Compile flags for the executable and the dependencies alike; ci/build-deps.sh reads them too.
+  CPU: x86-64-v2
+  OPT_FLAGS: -g0 -flto=full -ffunction-sections -fdata-sections -fmerge-all-constants
+  RELEASE_FLAGS: -Oz -DNDEBUG
 
 jobs:
-  # Only a commit whose message contains "Release vX.Y.Z" gets a release; other pushes skip the build and release.
+  # Only an explicit release commit packages and publishes binaries.
   version:
-    if: contains(github.event.head_commit.message, 'Release v')
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, 'Release v')
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
+      - uses: actions/checkout@v7
       - id: tag
         env:
           MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           TAG=$(printf '%s\n' "$MESSAGE" | grep -oE 'Release v[0-9]+\.[0-9]+\.[0-9]+' | head -n1 | cut -d' ' -f2)
           [ -n "$TAG" ] || { echo "no 'Release vX.Y.Z' in the commit message"; exit 1; }
+          VERSION=$(sed -n 's/^set(PROJECT_VERSION \([0-9.]*\)).*/\1/p' CMakeLists.txt)
+          [ "$TAG" = "v$VERSION" ] || { echo "Release tag $TAG does not match project version $VERSION"; exit 1; }
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
   build:
     needs: version
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-24.04
-            target: x86_64-unknown-linux-gnu
-            ext: tar.xz
-            about: x86_64-unknown-linux-musl
-            rustflags: -Clinker=clang-20 -Clinker-features=-lld -Clink-arg=-fuse-ld=lld
-          - os: windows-latest
-            target: x86_64-pc-windows-msvc
-            ext: 7z
-            about: x86_64-pc-windows-msvc
-            args: --features static-msvcrt
-            rustflags: -Ctarget-feature=+crt-static
-    runs-on: ${{ matrix.os }}
+    if: ${{ !cancelled() && (needs.version.result == 'success' || needs.version.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    env:
+      CC: clang-20
+      CXX: clang++-20
+      LDFLAGS: -fuse-ld=lld-20
     steps:
       - uses: actions/checkout@v7
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          components: clippy
 
-      - name: Cache Rust
-        uses: Swatinem/rust-cache@v2
-
-      # clang-20/lld-20 link the binary (see RUSTFLAGS) and build FLTK (cmake + ninja); cpal needs ALSA.
-      - name: Install system dependencies (Linux)
-        if: runner.os == 'Linux'
+      - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build clang-20 lld-20 libx11-dev libxext-dev libxft-dev libxinerama-dev \
-            libxcursor-dev libxrender-dev libxfixes-dev libpango1.0-dev libgl1-mesa-dev libglu1-mesa-dev libasound2-dev
-          echo "CC=clang-20" >> "$GITHUB_ENV"
-          echo "CXX=clang++-20" >> "$GITHUB_ENV"
+          sudo apt-get install -y ninja-build clang-20 lld-20 g++-14 nasm pkg-config libgtest-dev \
+            libgl1-mesa-dev libgl1-mesa-dri libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
+            libwayland-dev libxkbcommon-dev
 
-      - name: Install UPX (Linux)
-        if: runner.os == 'Linux'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # Outside the checkout: cargo-about scans the crate directory and would pick up UPX's GPL `COPYING`.
-          gh release download -R upx/upx -p 'upx-*-amd64_linux.tar.xz' -O "$RUNNER_TEMP/upx.tar.xz"
-          mkdir "$RUNNER_TEMP/upx"
-          tar -xJf "$RUNNER_TEMP/upx.tar.xz" -C "$RUNNER_TEMP/upx" --strip-components=1
-          echo "$RUNNER_TEMP/upx" >> "$GITHUB_PATH"
+      - name: Install cbindgen
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cbindgen@0.29.4
 
-      - name: Install UPX (Windows)
-        if: runner.os == 'Windows'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download -R upx/upx -p 'upx-*-win64.zip' -O upx.zip
-          7z x upx.zip -o"$RUNNER_TEMP/upx"
-          echo "$RUNNER_TEMP"/upx/upx-*-win64 >> "$GITHUB_PATH"
+      - name: Build dependencies
+        run: ci/build-deps.sh deps
 
-      - name: Install cargo-about
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Build tests
         run: |
-          gh release download -R EmbarkStudios/cargo-about -p 'cargo-about-*-${{ matrix.about }}.tar.gz' -O about.tar.gz
-          mkdir "$RUNNER_TEMP/about"
-          # GNU tar on Windows can't take `C:\` paths for -C, cygpath only exists there.
-          tar -xzf about.tar.gz -C "$(cygpath -u "$RUNNER_TEMP/about" 2>/dev/null || echo "$RUNNER_TEMP/about")" --strip-components=1
-          echo "$RUNNER_TEMP/about" >> "$GITHUB_PATH"
+          cmake -S . -B build-tests -G Ninja -DBUILD_TESTS=ON -DCMAKE_PREFIX_PATH="$PWD/deps" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=lld-20 -flto=full"
+          cmake --build build-tests
 
-      - name: Static CRT for FLTK (Windows)
-        if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          # fltk-sys only sets CFLTK_MSVC_CRT_STATIC, FLTK's own FLTK_MSVC_RUNTIME_DLL defaults to ON and wins, which leaves
-          # its bundled C code on /MD. The cmake crate honors CMAKE_TOOLCHAIN_FILE, which can preset the option.
-          echo 'set(FLTK_MSVC_RUNTIME_DLL OFF CACHE BOOL "" FORCE)' > "$RUNNER_TEMP/static-crt.cmake"
-          echo "CMAKE_TOOLCHAIN_FILE=$(cygpath -m "$RUNNER_TEMP/static-crt.cmake")" >> "$GITHUB_ENV"
+      - name: Test
+        run: ctest --test-dir build-tests --output-on-failure
 
       - name: Build
+        if: needs.version.result == 'success'
         env:
-          RUSTFLAGS: ${{ env.RUSTFLAGS_COMMON }} ${{ matrix.rustflags }}
-        run: cargo build --release --target ${{ matrix.target }} ${{ matrix.args }}
+          RUSTFLAGS: -C target-cpu=x86-64-v2 -C opt-level=z -C panic=abort -C lto=fat -C embed-bitcode=yes
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH="$PWD/deps" \
+            -DCMAKE_C_FLAGS="$OPT_FLAGS -march=$CPU" -DCMAKE_C_FLAGS_RELEASE="$RELEASE_FLAGS" \
+            -DCMAKE_CXX_FLAGS="$OPT_FLAGS -march=$CPU" -DCMAKE_CXX_FLAGS_RELEASE="$RELEASE_FLAGS" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=lld-20 -flto=full -Oz -static-libstdc++ -static-libgcc -Wl,--gc-sections -Wl,--icf=all -Wl,--strip-all"
+          cmake --build build
 
-      - name: Package (Linux)
-        if: runner.os == 'Linux'
+      - name: Package
+        if: needs.version.result == 'success'
         run: |
           mkdir dist
-          cp target/${{ matrix.target }}/release/$BIN LICENSE.md dist/
-          cargo about generate --target ${{ matrix.target }} about.hbs -o dist/THIRD-PARTY-NOTICE.md
-          upx --best --lzma --brute --ultra-brute --compress-exports=0 dist/$BIN
+          cp build/target/bin/$BIN LICENSE.md dist/
+          ci/third-party-notice.sh deps dist/THIRD-PARTY-NOTICE.md
           tar -cJf $BIN.tar.xz -C dist $BIN LICENSE.md THIRD-PARTY-NOTICE.md
 
-      - name: Package (Windows)
-        if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          mkdir dist
-          cp target/${{ matrix.target }}/release/$BIN.exe LICENSE.md dist/
-          cargo about generate --target ${{ matrix.target }} about.hbs -o dist/THIRD-PARTY-NOTICE.md
-          upx --best --lzma --brute --ultra-brute --compress-exports=0 dist/$BIN.exe
-          cd dist
-          7z a -t7z -m0=lzma2 -mx=9 ../$BIN.7z $BIN.exe LICENSE.md THIRD-PARTY-NOTICE.md
-
       - name: Upload artifact
+        if: needs.version.result == 'success'
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.os }}
-          path: ${{ env.BIN }}.${{ matrix.ext }}
+          name: linux
+          path: ${{ env.BIN }}.tar.xz
           if-no-files-found: error
           retention-days: 30
 
-  # Separate job: two matrix legs creating the same release at once can race.
+  # A static Windows build with Clang in MSYS2 CLANG64, which is also how the dependencies are built. ICU comes from the
+  # Windows SDK, so the binary needs only the icuuc DLL that Windows 10 ships.
+  build-windows:
+    needs: version
+    if: ${{ !cancelled() && (needs.version.result == 'success' || needs.version.result == 'skipped') }}
+    runs-on: windows-2025
+    env:
+      CC: clang
+      CXX: clang++
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          targets: x86_64-pc-windows-gnullvm
+
+      - name: Install MSYS2 CLANG64 toolchain
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANG64
+          path-type: inherit
+          update: true
+          install: >-
+            mingw-w64-clang-x86_64-clang
+            mingw-w64-clang-x86_64-lld
+            mingw-w64-clang-x86_64-cmake
+            mingw-w64-clang-x86_64-ninja
+            mingw-w64-clang-x86_64-nasm
+            mingw-w64-clang-x86_64-pkgconf
+            mingw-w64-clang-x86_64-cbindgen
+            mingw-w64-clang-x86_64-gtest
+            make
+            unzip
+
+      - name: Build dependencies
+        shell: msys2 {0}
+        env:
+          OPT_FLAGS: ${{ env.OPT_FLAGS }} -D_WIN32_WINNT=0x0A00
+        run: ci/build-deps.sh deps
+
+      - name: Build
+        shell: msys2 {0}
+        env:
+          OPT_FLAGS: ${{ env.OPT_FLAGS }} -D_WIN32_WINNT=0x0A00
+          RUSTFLAGS: -C target-cpu=x86-64-v2 -C opt-level=z -C panic=abort -C lto=fat -C embed-bitcode=yes
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH="$PWD/deps" \
+            -DFFMPEG_EXTRA_LIBRARIES=bcrypt \
+            -DCMAKE_C_FLAGS="$OPT_FLAGS -march=$CPU" -DCMAKE_C_FLAGS_RELEASE="$RELEASE_FLAGS" \
+            -DCMAKE_CXX_FLAGS="$OPT_FLAGS -march=$CPU" -DCMAKE_CXX_FLAGS_RELEASE="$RELEASE_FLAGS" \
+            -DCMAKE_EXE_LINKER_FLAGS="-static -fuse-ld=lld -flto=full -Oz -Wl,--gc-sections -Wl,--icf=all -Wl,--strip-all"
+          cmake --build build
+
+      - name: Build tests
+        shell: msys2 {0}
+        run: |
+          cmake -S . -B build-tests -G Ninja -DCMAKE_PREFIX_PATH="$PWD/deps" -DBUILD_TESTS=ON \
+            -DFFMPEG_EXTRA_LIBRARIES=bcrypt \
+            -DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=lld -flto=full"
+          cmake --build build-tests
+
+      - name: Test
+        shell: msys2 {0}
+        run: ctest --test-dir build-tests --output-on-failure
+
+      - name: Package
+        if: needs.version.result == 'success'
+        shell: msys2 {0}
+        run: |
+          mkdir dist
+          cp build/target/bin/$BIN.exe LICENSE.md dist/
+          ci/third-party-notice.sh deps dist/THIRD-PARTY-NOTICE.md
+
+      - name: Archive
+        if: needs.version.result == 'success'
+        shell: pwsh
+        run: Compress-Archive -Path dist/* -DestinationPath "$env:BIN-windows-x86-64.zip"
+
+      - name: Upload artifact
+        if: needs.version.result == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: ${{ env.BIN }}-windows-x86-64.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  # Separate job: only this one may write to the repository.
   release:
-    needs: [version, build]
+    needs: [version, build, build-windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -173,26 +213,16 @@ jobs:
           ## Requirements
 
           - x86-64-v2 baseline (SSE4.2, SSSE3, POPCNT, CMPXCHG16B)
-          - AES-NI
-          - Linux: X11, OpenGL and ALSA shared libraries
-
-          ## Default features
-
-          - gxhash
-          - mimalloc
+          - OpenGL 3.0 or newer
+          - Linux: glibc 2.39 or newer, X11 or Wayland and ALSA or PulseAudio shared libraries, and zenity or kdialog for the file choosers
+          - Windows: Windows 10 or newer
 
           ## Downloads
 
-          - Windows (x86-64): $BIN.7z
           - Linux (x86-64): $BIN.tar.xz
+          - Windows (x86-64): $BIN-windows-x86-64.zip
 
-          Only Windows and Linux (x86-64) builds are published for this release.
-          The Windows build also enables static-msvcrt.
-
-          Windows builds are statically linked against the C runtime and need no redistributables.
-          Linux builds need glibc 2.39 or newer.
-          Binaries are compressed with UPX, so some antivirus programs may flag them.
-          SHA-256 checksums are in SHA256SUMS.txt.
+          Checksums are in SHA256SUMS.txt.
 
           All changes can be seen in the [CHANGELOG.md](https://github.com/$GH_REPO/blob/$TAG/CHANGELOG.md).
           EOF

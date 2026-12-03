@@ -13,3 +13,6 @@
 .codegraph
 
 target
+
+/build*
+/deps

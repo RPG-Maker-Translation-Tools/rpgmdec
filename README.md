@@ -6,25 +6,31 @@
     <img src="./icons/128px.png" alt="rpgmdec logo" width="128"/>
 </div>
 
-RPGMDec is a universal, lightweight (1 MB executable) GUI for decrypting and encrypting RPG Maker archives and assets.
+RPGMDec is a universal, lightweight GUI for decrypting and encrypting RPG Maker archives and assets.
 
-File names inside archives are read as UTF-8; use the `Encoding` menu (e.g. Shift-JIS) for archives of older Japanese games.
+File names inside archives are read as UTF-8; use the encoding selector (e.g. Shift-JIS) for archives of older Japanese games.
 
-`rpgmdec` is built on these Rust libraries:
+Select the operation (`Decrypt Archive`, `Encrypt Archive`, `Decrypt Assets`, or `Encrypt Assets`) before importing files or folders. Opening a folder preserves its subdirectory structure (and archive encryption requires `Audio`, `Graphics`, `Data`, or `Fonts` subdirectories), while individual files are written directly to the output directory. If an imported folder contains several archives, the app asks which one to open.
+
+`rpgmdec` is written in C++ with ImGui framework and uses the following libraries to handle RPG Maker encrypted formats under the hood:
 
 - [rpgm-asset-decrypter-lib](https://github.com/rpg-maker-translation-tools/rpgm-asset-decrypter-lib)
 - [rpgm-archive-decrypter-lib](https://github.com/rpg-maker-translation-tools/rpgm-archive-decrypter-lib)
+
+The earlier Rust application is on the [`legacy`](https://github.com/RPG-Maker-Translation-Tools/rpgmdec/tree/legacy) branch.
 
 ![Audio preview](./screenshots/audio.png)
 ![Image preview](./screenshots/image.png)
 
 ## Installation
 
-Get the binaries from **Releases**. They require **[x86-64-v2](https://en.wikipedia.org/wiki/X86-64#Microarchitecture_levels)** and **AES-NI** support.
+Get the binaries from **[Releases](https://github.com/RPG-Maker-Translation-Tools/rpgmdec/releases/latest)**. They require **[x86-64-v2](https://en.wikipedia.org/wiki/X86-64#Microarchitecture_levels)** support and OpenGL 3.0.
+
+On Linux the file choosers need `zenity` or `kdialog`.
 
 ## Usage
 
-See [Help](./docs/help.md).
+The welcome text and the `(?)` markers next to each option explain how to use the app.
 
 ## Supported Formats
 
@@ -37,7 +43,7 @@ Besides decrypting and encrypting, the program can play audio and preview images
   - Images: `png`
   - Audio: `ogg`, `m4a`
   - Fonts: `ttf`, `otf`
-- Assets: `.rpgmvp`/`.png_`, `.rpgmvo`/`ogg_`, `.rpgmvm`/`m4a_`
+- Assets: `.rpgmvp`/`.png_`, `.rpgmvo`/`.ogg_`, `.rpgmvm`/`.m4a_`
 
 ### Encrypt
 
@@ -48,37 +54,33 @@ Besides decrypting and encrypting, the program can play audio and preview images
 
 ## Building
 
-You need Rust `1.88`, CMake and a C++ compiler, since FLTK is built from source by default (see `system-fltk` below). On Linux, the packages to install are listed in `.github/workflows/release.yml`.
+### Dependencies
 
-```bash
-git clone https://github.com/RPG-Maker-Translation-Tools/rpgmdec
+- CMake 3.25+
+- C++23 compiler (Clang 18+, GCC 13+ or MSVC 2022+)
+- C++23 STL (>=libc++23, >=libstdc++13 or MSVC 2022+)
+- Rust 1.81+
+  - cbindgen
+- GLFW 3.3+
+- FFmpeg 5.1+ (`libavformat`, `libavcodec`, `libswresample`, `libavutil`).
+- Text encodings: on Windows, ICU from the Windows SDK (`icu.h` and `icuuc.lib`, found through the `INCLUDE` and `LIB` environment variables of the MSVC toolchain), or GNU libiconv when the SDK's ICU isn't found or with `-DENABLE_ICONV=ON` (MSYS2's CLANG64 ships it). Elsewhere, iconv, which glibc provides.
+- GoogleTest for the tests.
+
+FFmpeg is found under `FFMPEG_ROOT` or `CMAKE_PREFIX_PATH`. Name the dependencies of static libraries in `FFMPEG_EXTRA_LIBRARIES`.
+
+### Build and test
+
+```sh
+git clone --depth 1 https://github.com/RPG-Maker-Translation-Tools/rpgmdec
 cd rpgmdec
-cargo build --release
+cmake -S . -B build -G Ninja -DBUILD_TESTS=ON
+cmake --build build
+ctest --test-dir build
 ```
 
-The binary is `target/release/rpgmdec` (`rpgmdec.exe` on Windows).
+The application is `build/target/bin/rpgmdec` (`rpgmdec.exe` on Windows).
 
-### Features
-
-| Feature           | Default | Effect                                                                                                  |
-| ----------------- | ------- | ------------------------------------------------------------------------------------------------------- |
-| `gxhash`          | yes     | Uses gxhash for the app's hash maps. Needs AES-NI (or Armv8 crypto).                                    |
-| `rapidhash`       | no      | Uses rapidhash instead. Only applies when `gxhash` is off.                                              |
-| `mimalloc`        | yes     | Uses the mimalloc allocator.                                                                            |
-| `system-fltk`     | no      | Links an installed FLTK 1.4+ found by CMake, instead of building the bundled copy.                      |
-| `system-png`      | no      | Uses the system libpng instead of FLTK's bundled one.                                                   |
-| `system-jpeg`     | no      | Uses the system libjpeg instead of FLTK's bundled one.                                                  |
-| `system-zlib`     | no      | Uses the system zlib instead of FLTK's bundled one.                                                     |
-| `static-msvcrt`   | no      | Links the MSVC C runtime statically. Used by the Windows release build.                                 |
-| `use-ninja`       | no      | Builds FLTK with the Ninja generator when `ninja` is on `PATH`. MSVC builds pick Ninja the same way.   |
-
-Turn off the defaults to build with rapidhash instead of gxhash, and add `mimalloc` back if you want it:
-
-```bash
-cargo build --release --no-default-features --features rapidhash,mimalloc
-```
-
-`--features` adds to the defaults, e.g. `cargo build --release --features system-zlib`.
+The Linux releases link a minimal FFmpeg and GLFW statically. `ci/build-deps.sh <prefix>` builds both; configure with `-DCMAKE_PREFIX_PATH=<prefix>` to use them.
 
 ## Support
 
@@ -94,3 +96,11 @@ Even if you don't, we will still continue working on the project anyways.
 ## License
 
 Licensed under [WTFPL](https://www.wtfpl.net/).
+
+The repository contains third-party software, that is licensed under other conditions:
+
+- `src/3rdparty` - contains 3rd-party libraries:
+  - [ImGui](https://github.com/ocornut/imgui), [MIT](licenses/imgui)
+  - [miniaudio](https://github.com/mackron/miniaudio), [Unlicense](licenses/miniaudio)
+  - [stb](https://github.com/nothings/stb), [Unlicense](licenses/stb)
+  - [tinyfiledialogs](https://sourceforge.net/projects/tinyfiledialogs), [zlib](licenses/tinyfiledialogs)

@@ -1,3 +1,7 @@
+## 2.0.0
+
+- Rewrote the application in C++ with a new interface based on ImGui. The Rust application remains on the `legacy` branch.
+
 ## 1.2.0
 
 - Renamed the `Add File` and `Add Folder` menu items to `Open File` and `Open Folder`.
